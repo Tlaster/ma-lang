@@ -1,0 +1,3 @@
+interface:
+  display_name: "Ma (码)"
+  short_description: "Write and test Ma programs for Node.js and native targets"

@@ -1,0 +1,35 @@
+[package]
+name = "ma-lang"
+version = "0.1.0"
+license = "Apache-2.0"
+description = "Ma (码), a compact Chinese programming language that compiles to JavaScript or native code"
+readme = "README.md"
+repository = "https://github.com/Tlaster/ma-lang"
+keywords = ["ma", "chinese", "compiler", "javascript", "c11"]
+categories = ["compilers", "command-line-utilities"]
+exclude = ["/.github/"]
+edition = "2021"
+
+[lib]
+name = "ma"
+
+[[bin]]
+name = "ma"
+path = "src/main.rs"
+
+[features]
+default = ["native"]
+native = []
+agent-tools = ["dep:tiktoken-rs"]
+
+[dependencies]
+clap = { version = "4.6", features = ["derive"] }
+tiktoken-rs = { version = "=0.12.1", optional = true }
+serde_json = "1"
+unicode-ident = "1"
+tempfile = "3"
+same-file = "1"
+
+[[test]]
+name = "native"
+required-features = ["native"]

@@ -1,0 +1,7 @@
+引C 校正(数) -> 数 为 "host_calibrate" 自 "calibration.h"
+出C 测温(数) -> 数 为 "ma_temperature"
+
+立测温受采样
+  求校正以采样乘0.5
+  减40
+也

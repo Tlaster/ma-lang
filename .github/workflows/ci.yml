@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+          - runner: macos-15
+            target: aarch64-apple-darwin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install stable Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy --no-self-update
+          rustup default stable
+      - name: Check host and release version
+        id: project
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          test "$(rustc -vV | sed -n 's/^host: //p')" = "$TARGET"
+          version=$(cargo metadata --locked --no-deps --format-version 1 |
+            jq -er '.packages[] | select(.name == "ma-lang") | .version')
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match Cargo.toml v$version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Check formatting, JS builds and crate contents
+        if: matrix.runner == 'ubuntu-24.04'
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked --no-default-features
+          cargo test --locked --no-default-features --features agent-tools
+          cargo package --locked
+      - name: Test both backends
+        run: |
+          cargo clippy --locked --all-targets --all-features -- -D warnings
+          cargo test --locked
+          cargo test --locked --all-features
+      - name: Build and smoke-test the CLI
+        env:
+          VERSION: ${{ steps.project.outputs.version }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          cargo_home=${CARGO_HOME:-$HOME/.cargo}
+          RUSTFLAGS="--remap-path-prefix=$HOME=home --remap-path-prefix=$cargo_home=cargo --remap-path-prefix=$PWD=." \
+            cargo build --release --locked --bin ma
+          stage=$(mktemp -d)
+          cp target/release/ma LICENSE "$stage/"
+          if LC_ALL=C grep -aFq -e "$HOME/" -e "$cargo_home/" -e "$PWD/" "$stage/ma"; then
+            echo "::error::Release binary contains a local build path"
+            exit 1
+          fi
+          test "$("$stage/ma" --version)" = "ma $VERSION"
+          "$stage/ma" check --all examples
+          test "$("$stage/ma" run examples/你好.码)" = '你好，世界！'
+          test "$("$stage/ma" run --native examples/你好.码)" = '你好，世界！'
+          owner=(--owner=0 --group=0)
+          if [[ "$RUNNER_OS" == macOS ]]; then owner=(--uid 0 --gid 0); fi
+          COPYFILE_DISABLE=1 tar --format=ustar --numeric-owner "${owner[@]}" \
+            -czf "$RUNNER_TEMP/ma-v$VERSION-$TARGET.tar.gz" -C "$stage" ma LICENSE
+      - name: Verify cross-language benchmark outputs
+        if: matrix.runner == 'ubuntu-24.04'
+        run: python3 benchmarks/compare.py --check
+      - name: Save release archive
+        if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ma-${{ matrix.target }}
+          path: ${{ runner.temp }}/ma-v${{ steps.project.outputs.version }}-${{ matrix.target }}.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
