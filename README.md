@@ -1,13 +1,13 @@
-# <img src="assets/logo.svg" width="44" height="44" alt="" align="middle"> 码（Ma）
+# <img src="assets/logo.svg" width="44" height="44" alt="" align="middle"> 「码」
 
 简体中文 · [English](README.en.md)
 
 码者，言简而意赅，字少而事多。
 
-- 语法简短，少花 Token。
-- 支持原生编译和系统编程。可调用 C，也可生成供 C 调用的库。
-- 支持生成 JavaScript 代码。
-- 自动管理资源，支持编译期所有权检查和无堆分配检查。
+- ai时代，token就是效率，而文言文就是最简洁的语言，「码」语言抓住重大历史机遇，让ai使用中文编程，为您最大程度节省token消耗
+- 「码」语言支持编译到Javascript，能够使用Javascript的地方，就能使用「码」语言
+- 如果你非常讲究性能，「码」语言还可以编译到native程序，与C同级别性能
+- 现在就抓住重大历史机遇，让ai开始使用「码」语言，最大化token效率
 
 ## 示例
 
